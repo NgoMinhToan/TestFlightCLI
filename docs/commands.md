@@ -312,6 +312,63 @@ testflight publish app.apk --dry-run --json
 Server cũ không có `/import` trả 404; CLI thêm gợi ý nâng cấp server. `release` vẫn dùng các route
 artifact cũ nên tiếp tục chạy với server cũ.
 
+### `bundle` — build APK theo ABI từ `.aab`
+
+```text
+testflight bundle [aab] [options]
+```
+
+Chạy được ở bất kỳ thư mục nào; không đọc project Android, `gradle.properties` hay
+`local.properties`. Quy trình:
+
+1. Nhận file `.aab` (positional hoặc `--aab`). Không truyền và đang ở terminal → CLI hỏi; bỏ trống
+   thì dừng ngay, không hỏi tiếp.
+2. Hỏi keystore (có thể bỏ trống), mật khẩu, alias và mật khẩu key. Bỏ trống keystore → ký bằng
+   debug keystore `~/.android/debug.keystore`, chỉ dùng để thử; không cập nhật được bản release.
+3. bundletool tạo universal APK; CLI tách thành một APK cho mỗi ABI trong `lib/`, bỏ `lib/` của các
+   ABI khác, `zipalign`, rồi ký lại bằng `apksigner` (kể cả khi AAB đã có chữ ký).
+4. In kế hoạch import (dry-run) và hỏi `[Y/n]` — mặc định **Yes** — trước khi upload.
+5. Huỷ → giữ thư mục APK và in lệnh `publish` tương đương. Publish thành công → xoá thư mục tạm,
+   trừ khi dùng `--out` hoặc `--keep`.
+
+Keystore nhận **mọi đuôi** (`.jks`, `.keystore`, `.p12`, `.pfx`, không đuôi). CLI đọc header để
+nhận JKS hoặc PKCS12; `--ks-type` để ép loại khi file không nhận dạng được. Chỉ hai định dạng này
+được hỗ trợ.
+
+| Option | Ý nghĩa |
+|---|---|
+| `--aab <path>` | File `.aab` đã ký; cũng có thể truyền làm positional |
+| `--out <dir>` | Thư mục đầu ra; mặc định tạo thư mục tạm mới |
+| `--keep` | Giữ thư mục tạm sau khi publish thành công |
+| `--abi <abi>` | Lặp lại hoặc phân tách bằng dấu phẩy; mặc định build mọi ABI có trong AAB |
+| `--ks <path>` | Keystore (JKS hoặc PKCS12, mọi đuôi) |
+| `--ks-pass <password>` | Mật khẩu keystore |
+| `--ks-key-alias <alias>` | Alias của key; bỏ trống để apksigner tự chọn nếu keystore chỉ có một key |
+| `--key-pass <password>` | Mật khẩu key; mặc định dùng mật khẩu keystore |
+| `--ks-type <JKS\|PKCS12>` | Ép loại keystore thay vì tự nhận dạng |
+| `--build-tools <dir>` | Thư mục Android build-tools chứa `zipalign` và `apksigner` |
+| `--bundletool <jar>` | Dùng bundletool jar có sẵn thay vì tải về cache |
+| `--java <path>` | Đường dẫn Java; mặc định `JAVA_HOME` hoặc `PATH` |
+| `--app-id <id>`, `--name`, `--version`, `--version-code`, `--release-notes`, `--notes-file`, `--published-at`, `--allow-mismatch`, `--no-progress` | Chuyển nguyên cho `publish` |
+| `--create` / `--no-create` | Tạo app nếu chưa có (mặc định bật) / tắt |
+| `-y, --yes` | Publish không hỏi xác nhận; bắt buộc khi không có TTY hoặc khi dùng `--json` |
+| `-n, --dry-run` | Build và in kế hoạch rồi thoát, không upload (giữ thư mục APK) |
+
+Yêu cầu môi trường: Java 17+, `zip`, `unzip`, và Android build-tools (`zipalign`, `apksigner`).
+bundletool được tải vào cache người dùng (`$XDG_CACHE_HOME` hoặc `~/.cache`) ở lần chạy đầu.
+
+```bash
+# Hỏi lần lượt .aab, keystore, mật khẩu, alias; build rồi hỏi trước khi publish
+testflight bundle ./app-release.aab
+
+# CI: chỉ định đủ, không prompt
+testflight bundle app.aab --ks ~/keys/upload.jks --ks-pass "$KS_PASS" \
+  --ks-key-alias release --create --yes --json
+
+# Chỉ một ABI, giữ lại APK để kiểm tra
+testflight bundle app.aab --abi arm64-v8a --out ./builds --dry-run
+```
+
 ### `release`
 
 ```text

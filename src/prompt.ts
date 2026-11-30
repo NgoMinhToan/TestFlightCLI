@@ -5,19 +5,85 @@ export function isInteractive(): boolean {
   return process.stdin.isTTY === true && process.stdout.isTTY === true;
 }
 
+/**
+ * Reads a secret line in raw mode: the terminal has already echoed nothing,
+ * the label stays visible, and backspace/Ctrl+C keep working. Readline is not
+ * used here because its line redraw erases the label we print.
+ */
+function readHidden(text: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const stdin = process.stdin;
+    const wasRaw = stdin.isRaw === true;
+    process.stdout.write(text);
+    stdin.setRawMode(true);
+    stdin.resume();
+
+    let value = "";
+    let settled = false;
+    let inEscapeSequence = false;
+
+    const cleanup = (): void => {
+      if (settled) return;
+      settled = true;
+      stdin.off("data", onData);
+      stdin.setRawMode(wasRaw);
+      stdin.pause();
+    };
+
+    const finish = (answer: string): void => {
+      cleanup();
+      process.stdout.write("\n");
+      resolve(answer.trim());
+    };
+
+    const onData = (chunk: Buffer | string): void => {
+      const typed = typeof chunk === "string" ? chunk : chunk.toString("utf8");
+      for (const character of typed) {
+        if (inEscapeSequence) {
+          // Skip arrow keys and other CSI sequences so they cannot end up in
+          // the password.
+          if (character === "~" || (character >= "A" && character <= "Z")) {
+            inEscapeSequence = false;
+          }
+          continue;
+        }
+        if (character === "\u001b") {
+          inEscapeSequence = true;
+          continue;
+        }
+        if (character === "\u0003") {
+          cleanup();
+          process.stdout.write("\n");
+          reject(new CliError("Cancelled.", { exitCode: 130 }));
+          return;
+        }
+        if (character === "\r" || character === "\n") {
+          finish(value);
+          return;
+        }
+        if (character === "\u007f" || character === "\b") {
+          value = value.slice(0, -1);
+          continue;
+        }
+        if (character >= " ") value += character;
+      }
+    };
+
+    stdin.on("data", onData);
+  });
+}
+
 function question(text: string, hidden: boolean): Promise<string> {
+  if (hidden && process.stdin.isTTY === true && process.stdout.isTTY === true) {
+    return readHidden(text);
+  }
+
   return new Promise((resolve, reject) => {
     const rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout,
       terminal: process.stdin.isTTY === true,
     });
-
-    if (hidden && process.stdout.isTTY === true) {
-      process.stdout.write(text);
-      const target = rl as unknown as { _writeToOutput?: (chunk: string) => void };
-      target._writeToOutput = () => {};
-    }
 
     let settled = false;
     rl.on("SIGINT", () => {
@@ -34,11 +100,10 @@ function question(text: string, hidden: boolean): Promise<string> {
       reject(error);
     });
 
-    rl.question(hidden ? "" : text, (answer) => {
+    rl.question(text, (answer) => {
       if (settled) return;
       settled = true;
       rl.close();
-      if (hidden) process.stdout.write("\n");
       resolve(answer.trim());
     });
   });
