@@ -133,6 +133,11 @@ TestFlightCLI/
 | `Both "a.apk" and "b.apk" resolve to ABI …` | Hai APK cùng ABI; truyền `--abi` rõ ràng hoặc bỏ một file. |
 | `Refusing to overwrite …` | File tải về đã tồn tại; thêm `--force` hoặc chọn `--out` khác. |
 | `Checksum mismatch` | File tải hỏng đã bị xoá; tải lại, nếu vẫn lỗi hãy upload lại APK. |
+| `bundle`: `Java not found` | `bundle` cần JDK 17+ để chạy bundletool và apksigner; cài JDK hoặc truyền `--java <path>` / đặt `JAVA_HOME`. |
+| `bundle`: `Android build-tools not found` | Cần `zipalign` và `apksigner`; truyền `--build-tools <dir>` hoặc đặt `ANDROID_HOME`. |
+| `bundle`: `zip and unzip ... required` | Cài Info-ZIP (macOS/Linux thường có sẵn); Windows cần môi trường có `zip`/`unzip` (WSL). |
+| `bundle`: `Cannot detect the keystore type` | Chỉ hỗ trợ JKS và PKCS12; truyền `--ks-type JKS` hoặc `--ks-type PKCS12`. |
+| `bundle`: không tải được bundletool | Mạng bị chặn hoặc cache lỗi; tải jar từ GitHub Releases rồi truyền `--bundletool <jar>`. |
 | Không có màu khi pipe | Bình thường: màu chỉ bật trên TTY và khi không đặt `NO_COLOR`. |
 | `Unsupported engine` | Node < 22; nâng lên Node 22+. |
 

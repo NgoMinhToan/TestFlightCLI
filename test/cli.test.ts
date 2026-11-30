@@ -69,6 +69,23 @@ test("--version and --help work without configuration", async () => {
   assert.match(help.stdout, /versions abis/);
 });
 
+test("bundle stops before touching tools when no usable .aab is given", async () => {
+  const env = { TESTFLIGHT_CONFIG: "/nonexistent/config.json" };
+
+  const help = await run(["bundle", "--help"], env);
+  assert.equal(help.code, 0, help.stderr);
+  assert.match(help.stdout, /testflight bundle/);
+  assert.match(help.stdout, /--ks-type/);
+
+  const noAab = await run(["bundle"], env);
+  assert.equal(noAab.code, 2);
+  assert.match(noAab.stderr, /An \.aab file is required/);
+
+  const missing = await run(["bundle", "/nonexistent/release.aab"], env);
+  assert.equal(missing.code, 1);
+  assert.match(missing.stderr, /AAB not found/);
+});
+
 test("a full login → create → release → inspect → download flow", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "testflight-cli-"));
   const env = {

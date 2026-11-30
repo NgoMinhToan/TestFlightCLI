@@ -344,6 +344,59 @@ const HELP: Record<string, HelpEntry> = {
       "testflight publish app-release.apk --version 1.4.2 --version-code 142 --dry-run",
     ],
   },
+  bundle: {
+    summary: "Build signed per-ABI APKs from a signed .aab and publish them.",
+    usage: ["testflight bundle [aab] [options]"],
+    details: [
+      "Runs anywhere and needs no Android project: bundletool turns the .aab into",
+      "one universal APK, the CLI drops every other ABI from a copy per",
+      "architecture, zipaligns and re-signs each copy with apksigner, then",
+      "uploads them with the same import route as `publish`.",
+      "Without arguments it prompts for the .aab and stops immediately when the",
+      "answer is empty. The keystore prompt is optional: leave it blank to sign",
+      "with the Android debug keystore (testing only). Any file extension is",
+      "accepted; JKS and PKCS12 content are detected automatically (override",
+      "with --ks-type).",
+      "Requires Java, zip/unzip and Android build-tools (zipalign, apksigner).",
+      "bundletool is downloaded to the user cache on first use.",
+      "After building, the plan is printed in --dry-run style and a [Y/n]",
+      "question is asked before uploading. Cancelling keeps the output directory",
+      "and prints the equivalent `publish` command. A successful publish deletes",
+      "the temporary directory unless --out or --keep is used.",
+    ],
+    options: [
+      ["-n, --dry-run", "Build and print the plan without uploading"],
+      ["-y, --yes", "Publish without asking for confirmation (needed without a TTY)"],
+      ["--aab <path>", "Signed .aab file (otherwise prompted, or use the positional)"],
+      ["--out <dir>", "Output directory (default: a new temporary directory)"],
+      ["--keep", "Keep the temporary output directory after a successful publish"],
+      ["--abi <abi>", "Repeatable; build only these ABIs (default: every ABI in the AAB)"],
+      ["--ks <path>", "Keystore file (any extension); JKS and PKCS12 are supported"],
+      ["--ks-pass <password>", "Keystore password"],
+      ["--ks-key-alias <alias>", "Key alias (default: prompt, or let apksigner auto-detect)"],
+      ["--key-pass <password>", "Key password (default: the keystore password)"],
+      ["--ks-type <JKS|PKCS12>", "Override the detected keystore type"],
+      ["--build-tools <dir>", "Android build-tools directory containing zipalign and apksigner"],
+      ["--bundletool <jar>", "Use a local bundletool jar instead of downloading it"],
+      ["--java <path>", "Java executable (default: JAVA_HOME or PATH)"],
+      ["--app-id <id>", "App id for publish (default: the APK package)"],
+      ["--create", "Create the app if it is missing (default); use --no-create to disable"],
+      ["--no-create", "Do not create the app"],
+      ["--name <text>", "App display name when creating"],
+      ["--version <name>", "Override the version name"],
+      ["--version-code <n>", "Override the versionCode"],
+      ["--release-notes <text>", "Release notes"],
+      ["--notes-file <path>", "Read release notes from a UTF-8 file"],
+      ["--published-at <iso>", "Publication timestamp"],
+      ["--allow-mismatch <csv>", "Skip strict checks: package, version, sdk, abi"],
+      ["--no-progress", "Hide the upload progress bar"],
+    ],
+    examples: [
+      "testflight bundle ./app-release.aab",
+      "testflight bundle app.aab --ks ~/keys/upload.jks --create --yes",
+      "testflight bundle app.aab --out ./builds --abi arm64-v8a --dry-run --json",
+    ],
+  },
   download: {
     summary: "Download an APK for a version, optionally for a specific ABI.",
     usage: ["testflight download <appId> <versionName> [options]"],
@@ -447,6 +500,7 @@ export function printRootHelp(): void {
   heading("Publish:");
   line("  apk inspect <apk...>        Print package/version/SDK/ABI metadata");
   line("  publish <apk...>            Inspect and import APKs (POST /api/v1/import)");
+  line("  bundle [aab]                Build signed per-ABI APKs from an .aab and publish");
   line("  release <appId> <apk...>    Create/update a version and upload APKs");
   line("                              (alias: push)");
   line("  download <appId> <v>        Download an APK");

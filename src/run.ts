@@ -1,6 +1,7 @@
 import { runApkCommand } from "./commands/apk.js";
 import { runApps } from "./commands/apps.js";
 import { runArtifacts } from "./commands/artifacts.js";
+import { runBundle } from "./commands/bundle.js";
 import { runDownload } from "./commands/download.js";
 import { runPublish } from "./commands/publish.js";
 import { runRelease } from "./commands/release.js";
@@ -54,6 +55,8 @@ async function dispatch(argv: string[]): Promise<number> {
       return runRelease(rest);
     case "publish":
       return runPublish(rest);
+    case "bundle":
+      return runBundle(rest);
     case "apk":
       return runApkCommand(rest);
     case "download":

@@ -56,12 +56,12 @@ bằng `node -p 'require("./data/config.json").management_key'`, hoặc
 ```bash
 npm install -g my-testflight-cli
 testflight --version
-# bản mới nhất trên npm; nhánh này là 0.2.0
+# bản mới nhất trên npm; nhánh này là 0.3.0
 ```
 
-> **0.2.0 chưa được publish lên npm tại thời điểm viết.** `npm install -g` hiện cài bản mới nhất
-> (0.1.1), chưa có `publish`/`apk inspect`. Dùng phần "Từ source" bên dưới để chạy 0.2.0, hoặc chờ
-> publish rồi dùng các lệnh `npx ...@latest` trong Quick start.
+> **0.3.0 chưa được publish lên npm tại thời điểm viết.** `npm install -g` cài bản mới nhất đang có
+> trên npm; để dùng `bundle` (và các lệnh của 0.2.x như `publish`/`apk inspect`), chạy từ source
+> theo hướng dẫn bên dưới hoặc chờ bản 0.3.0 được publish rồi dùng `npx ...@latest`.
 
 Không muốn cài toàn cục: `npx my-testflight-cli@latest --help`. Lệnh có alias ngắn `tf`.
 
@@ -160,6 +160,26 @@ testflight release crm app.apk --version 1.4.2 --version-code 142 --force
 testflight versions abis crm 1.4.2 --json
 ```
 
+### Từ `.aab` thẳng tới bản phát hành: `bundle`
+
+Không cần đứng trong thư mục dự án. `bundle` nhận một `.aab` đã ký, dùng bundletool tạo universal
+APK, tách thành APK riêng cho từng ABI, `zipalign` rồi ký lại bằng `apksigner` — sau đó in kế hoạch
+và hỏi xác nhận trước khi gọi `publish`.
+
+```bash
+testflight bundle ./app-release.aab
+# hỏi: đường dẫn keystore (có thể bỏ trống), mật khẩu, alias, rồi [Y/n]
+```
+
+- Bỏ trống keystore → ký bằng debug keystore (`~/.android/debug.keystore`), chỉ để thử nghiệm.
+- Keystore nhận mọi đuôi; nội dung JKS và PKCS12 (`.jks`, `.keystore`, `.p12`, `.pfx`) được nhận
+  dạng tự động, `--ks-type` để ép loại.
+- Cần Java 17+, `zip`/`unzip` và Android build-tools (`zipalign`, `apksigner`). bundletool được tải
+  vào cache người dùng ở lần đầu; `--bundletool`, `--build-tools`, `--java` để chỉ định tay.
+- Huỷ ở bước xác nhận → giữ thư mục APK và in lệnh `publish` tương đương. Publish xong → xoá thư
+  mục tạm, trừ khi dùng `--out` hoặc `--keep`.
+- CI: `testflight bundle app.aab --ks upload.jks --ks-pass "$PASS" --ks-key-alias release --yes --json`.
+
 Danh sách đầy đủ mọi lệnh và cờ:
 [Lệnh và cờ](https://github.com/NgoMinhToan/TestFlightCLI/blob/main/docs/commands.md).
 
@@ -185,12 +205,13 @@ Danh sách đầy đủ mọi lệnh và cờ:
 
 ## Trạng thái (Status)
 
-Phiên bản trong nhánh này **0.2.0** (2026-11-27; chưa publish npm tại thời điểm viết). Đây là bản
-phát hành sớm: lệnh và cờ có thể thay đổi trước `1.0`. CLI 0.2.x nhắm tới API `/api/v1` hiện hành của MyTestflightServer. Bản 0.2.0 thêm
-version name linh hoạt, sửa lỗi upload stream đọc mất body lỗi của server (khiến CI báo
-`http_422` thay vì `apk_metadata_mismatch`), và bổ sung quick command `npx`. CI chạy typecheck,
-test và build trên Node 22 và 24; các bản npm được publish kèm provenance. Theo dõi
-[Releases](https://github.com/NgoMinhToan/TestFlightCLI/releases).
+Phiên bản trong nhánh này **0.3.0** (2026-11-30; chưa publish npm tại thời điểm viết). Đây là bản
+phát hành sớm: lệnh và cờ có thể thay đổi trước `1.0`. CLI 0.3.x nhắm tới API `/api/v1` hiện hành
+của MyTestflightServer. Bản 0.3.0 thêm lệnh `bundle` (tạo APK theo ABI từ một `.aab`, ký lại bằng
+`apksigner`, dry-run và xác nhận trước khi publish) và sửa prompt mật khẩu ẩn bị xoá nhãn; giữ các
+thay đổi của 0.2.0 (version name linh hoạt, sửa lỗi đọc body khi upload, `publish`/`apk inspect`).
+CI chạy typecheck, test và build trên Node 22 và 24; các bản npm được publish kèm provenance. Theo
+dõi [Releases](https://github.com/NgoMinhToan/TestFlightCLI/releases).
 
 ## Tài liệu và dự án liên quan (Docs)
 
