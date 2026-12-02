@@ -12,6 +12,7 @@ import {
   runCommand,
   type CommandResult,
 } from "./tools.js";
+import { extractZipEntry, readZipEntries, removeZipEntries } from "./zip.js";
 
 export const BUNDLETOOL_VERSION = "1.18.3";
 export const BUNDLETOOL_JAR_NAME = `bundletool-all-${BUNDLETOOL_VERSION}.jar`;
@@ -45,6 +46,11 @@ export interface BuildToolsPaths {
   dir: string;
   zipalign: string;
   apksigner: string;
+  /**
+   * Preferred way to run apksigner: Windows cannot spawn `apksigner.bat`
+   * without a shell, so the jar is run with `java -jar` instead.
+   */
+  apksignerJar: string | null;
 }
 
 export interface BuildSignedApksOptions {
@@ -52,11 +58,7 @@ export interface BuildSignedApksOptions {
   outputDir: string;
   javaPath: string;
   bundletoolJar: string;
-  buildToolsDir: string;
-  zipalignPath: string;
-  apksignerPath: string;
-  zipPath: string;
-  unzipPath: string;
+  buildTools: BuildToolsPaths;
   signing: SigningOptions;
   /** `null` builds every ABI found in the universal APK. */
   requestedAbis: Abi[] | null;
@@ -189,10 +191,10 @@ export function apksignerSignArgs(
   return args;
 }
 
-/** Extracts `lib/<dir>/` names from `unzip -Z1` output. */
-export function parseAbiDirectories(lines: readonly string[]): string[] {
+/** Extracts `lib/<dir>/` names from ZIP entry names. */
+export function parseAbiDirectories(names: readonly string[]): string[] {
   const directories = new Set<string>();
-  for (const line of lines) {
+  for (const line of names) {
     const match = /^lib\/([^/]+)\//.exec(line.trim());
     if (match?.[1] !== undefined) directories.add(match[1]);
   }
@@ -225,16 +227,21 @@ async function runOrThrow(
   return result;
 }
 
-/** `zip -d` exits 12 when no pattern matched, which is fine here. */
-async function deleteZipEntries(
-  zipPath: string,
-  archive: string,
-  patterns: readonly string[],
+/** Runs apksigner through its jar when possible; see `BuildToolsPaths`. */
+async function runApksigner(
+  label: string,
+  options: BuildSignedApksOptions,
+  args: readonly string[],
 ): Promise<void> {
-  const result = await runCommand(zipPath, ["-q", "-d", archive, ...patterns]);
-  if (result.code !== 0 && result.code !== 12) {
-    throw failure("zip -d", result, "Install Info-ZIP zip, or remove apksigner/zipalign by hand.");
+  if (options.buildTools.apksignerJar !== null) {
+    await runOrThrow(label, options.javaPath, [
+      "-jar",
+      options.buildTools.apksignerJar,
+      ...args,
+    ]);
+    return;
   }
+  await runOrThrow(label, options.buildTools.apksigner, args);
 }
 
 /**
@@ -272,14 +279,11 @@ export async function buildSignedApks(
 
   const extractDir = path.join(workDir, "extract");
   await mkdir(extractDir, { recursive: true });
-  await runOrThrow("unzip", options.unzipPath, ["-qo", apksFile, "-d", extractDir]);
   const universalApk = path.join(extractDir, "universal.apk");
-  if (!(await isFile(universalApk))) {
-    throw new CliError("bundletool produced no universal.apk inside the APK set.");
-  }
+  await extractZipEntry(apksFile, "universal.apk", universalApk);
 
-  const listing = await runOrThrow("unzip", options.unzipPath, ["-Z1", universalApk]);
-  const abiDirectories = parseAbiDirectories(listing.stdout.split(/\r?\n/));
+  const entries = await readZipEntries(universalApk);
+  const abiDirectories = parseAbiDirectories(entries.map((entry) => entry.name));
   const available = sortAbis(
     abiDirectories
       .map((directory) => normalizeAbi(directory))
@@ -312,21 +316,21 @@ export async function buildSignedApks(
     const aligned = `${working}.aligned`;
     try {
       await copyFile(universalApk, working);
-      await deleteZipEntries(options.zipPath, working, [
+      await removeZipEntries(working, [
         ...strippedAbiDirectories.map((directory) => `lib/${directory}/*`),
         ...SIGNATURE_PATTERNS,
       ]);
       await runOrThrow(
         "zipalign",
-        options.zipalignPath,
-        zipalignArgs(options.buildToolsDir, working, aligned),
+        options.buildTools.zipalign,
+        zipalignArgs(options.buildTools.dir, working, aligned),
       );
-      await runOrThrow(
+      await runApksigner(
         "apksigner",
-        options.apksignerPath,
+        options,
         apksignerSignArgs(options.signing, aligned, destination),
       );
-      await runOrThrow("apksigner verify", options.apksignerPath, ["verify", destination]);
+      await runApksigner("apksigner verify", options, ["verify", destination]);
     } finally {
       await rm(working, { force: true });
       await rm(aligned, { force: true });
@@ -408,8 +412,19 @@ export async function resolveBuildTools(explicit: string | undefined): Promise<B
       directory,
       executableName("apksigner", "apksigner.bat"),
     );
-    if ((await isExecutable(zipalign)) && (await isExecutable(apksigner))) {
-      return { dir: directory, zipalign, apksigner };
+    const apksignerJar = path.join(directory, "lib", "apksigner.jar");
+    const hasJar = await isFile(apksignerJar);
+    // A .bat launcher cannot be spawned without a shell on Windows, so the jar
+    // (run through java) is required there. Every modern build-tools ships it.
+    const hasLauncher =
+      process.platform !== "win32" && (await isExecutable(apksigner));
+    if ((await isExecutable(zipalign)) && (hasJar || hasLauncher)) {
+      return {
+        dir: directory,
+        zipalign,
+        apksigner,
+        apksignerJar: hasJar ? apksignerJar : null,
+      };
     }
   }
 
@@ -417,18 +432,6 @@ export async function resolveBuildTools(explicit: string | undefined): Promise<B
     "Android build-tools not found (zipalign and apksigner are required).",
     "Pass --build-tools <dir>, set TESTFLIGHT_BUILD_TOOLS, or set ANDROID_HOME to your Android SDK.",
   );
-}
-
-export async function resolveZipTools(): Promise<{ zipPath: string; unzipPath: string }> {
-  const zipPath = await findExecutable("zip");
-  const unzipPath = await findExecutable("unzip");
-  if (zipPath === null || unzipPath === null) {
-    throw new CliError(
-      "The zip and unzip commands are required to split the universal APK.",
-      "Install Info-ZIP (usually preinstalled on macOS and Linux).",
-    );
-  }
-  return { zipPath, unzipPath };
 }
 
 export async function ensureDebugKeystore(keytoolPath: string | null): Promise<string> {

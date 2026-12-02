@@ -24,7 +24,6 @@ import {
   resolveBuildTools,
   resolveJavaPath,
   resolveKeytoolPath,
-  resolveZipTools,
   type BuiltApks,
   type KeystoreType,
   type SigningOptions,
@@ -426,7 +425,6 @@ export async function runBundle(argv: string[]): Promise<number> {
     (message) => line(message),
   );
   const buildTools = await resolveBuildTools(stringValue(values, "build-tools"));
-  const zipTools = await resolveZipTools();
 
   const { outputDir, temporary } = await prepareOutputDir(values);
   await mkdir(outputDir, { recursive: true });
@@ -445,11 +443,7 @@ export async function runBundle(argv: string[]): Promise<number> {
       outputDir,
       javaPath,
       bundletoolJar,
-      buildToolsDir: buildTools.dir,
-      zipalignPath: buildTools.zipalign,
-      apksignerPath: buildTools.apksigner,
-      zipPath: zipTools.zipPath,
-      unzipPath: zipTools.unzipPath,
+      buildTools,
       signing,
       requestedAbis: requestedAbis.length > 0 ? requestedAbis : null,
       onStep: (message) => line(message),

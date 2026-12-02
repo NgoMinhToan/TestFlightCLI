@@ -354,7 +354,8 @@ nhận JKS hoặc PKCS12; `--ks-type` để ép loại khi file không nhận d�
 | `-y, --yes` | Publish không hỏi xác nhận; bắt buộc khi không có TTY hoặc khi dùng `--json` |
 | `-n, --dry-run` | Build và in kế hoạch rồi thoát, không upload (giữ thư mục APK) |
 
-Yêu cầu môi trường: Java 17+, `zip`, `unzip`, và Android build-tools (`zipalign`, `apksigner`).
+Yêu cầu môi trường: Java 17+ và Android build-tools (`zipalign`, `apksigner`). Việc tách ZIP được
+làm bên trong CLI (không cần `zip`/`unzip`), nên chạy được trên Windows, macOS và Linux.
 bundletool được tải vào cache người dùng (`$XDG_CACHE_HOME` hoặc `~/.cache`) ở lần chạy đầu.
 
 ```bash

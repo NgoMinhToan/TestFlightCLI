@@ -174,8 +174,9 @@ testflight bundle ./app-release.aab
 - Bỏ trống keystore → ký bằng debug keystore (`~/.android/debug.keystore`), chỉ để thử nghiệm.
 - Keystore nhận mọi đuôi; nội dung JKS và PKCS12 (`.jks`, `.keystore`, `.p12`, `.pfx`) được nhận
   dạng tự động, `--ks-type` để ép loại.
-- Cần Java 17+, `zip`/`unzip` và Android build-tools (`zipalign`, `apksigner`). bundletool được tải
-  vào cache người dùng ở lần đầu; `--bundletool`, `--build-tools`, `--java` để chỉ định tay.
+- Cần Java 17+ và Android build-tools (`zipalign`, `apksigner`). CLI tự xử lý ZIP nên không cần
+  `zip`/`unzip`; bundletool được tải vào cache người dùng ở lần đầu; `--bundletool`, `--build-tools`,
+  `--java` để chỉ định tay.
 - Huỷ ở bước xác nhận → giữ thư mục APK và in lệnh `publish` tương đương. Publish xong → xoá thư
   mục tạm, trừ khi dùng `--out` hoặc `--keep`.
 - CI: `testflight bundle app.aab --ks upload.jks --ks-pass "$PASS" --ks-key-alias release --yes --json`.
