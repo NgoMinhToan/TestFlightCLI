@@ -56,12 +56,11 @@ bằng `node -p 'require("./data/config.json").management_key'`, hoặc
 ```bash
 npm install -g my-testflight-cli
 testflight --version
-# bản mới nhất trên npm; nhánh này là 0.3.0
+# bản mới nhất trên npm; nhánh này là 0.3.1
 ```
 
-> **0.3.0 chưa được publish lên npm tại thời điểm viết.** `npm install -g` cài bản mới nhất đang có
-> trên npm; để dùng `bundle` (và các lệnh của 0.2.x như `publish`/`apk inspect`), chạy từ source
-> theo hướng dẫn bên dưới hoặc chờ bản 0.3.0 được publish rồi dùng `npx ...@latest`.
+> **0.3.1** sửa `bundle` trên Windows: CLI tự xử lý ZIP và chạy `apksigner` qua jar, nên không cần
+> `zip`/`unzip`. Bản 0.3.0 (đã có trên npm) vẫn dùng tốt trên macOS/Linux.
 
 Không muốn cài toàn cục: `npx my-testflight-cli@latest --help`. Lệnh có alias ngắn `tf`.
 
@@ -206,11 +205,12 @@ Danh sách đầy đủ mọi lệnh và cờ:
 
 ## Trạng thái (Status)
 
-Phiên bản trong nhánh này **0.3.0** (2026-11-30; chưa publish npm tại thời điểm viết). Đây là bản
-phát hành sớm: lệnh và cờ có thể thay đổi trước `1.0`. CLI 0.3.x nhắm tới API `/api/v1` hiện hành
-của MyTestflightServer. Bản 0.3.0 thêm lệnh `bundle` (tạo APK theo ABI từ một `.aab`, ký lại bằng
-`apksigner`, dry-run và xác nhận trước khi publish) và sửa prompt mật khẩu ẩn bị xoá nhãn; giữ các
-thay đổi của 0.2.0 (version name linh hoạt, sửa lỗi đọc body khi upload, `publish`/`apk inspect`).
+Phiên bản trong nhánh này **0.3.1** (2026-12-03). Đây là bản phát hành sớm: lệnh và cờ có thể thay
+đổi trước `1.0`. CLI 0.3.x nhắm tới API `/api/v1` hiện hành của MyTestflightServer. Bản 0.3.1 sửa
+lỗi `bundle` trên Windows: tự đọc/ghi ZIP thay vì gọi `zip`/`unzip`, và chạy `apksigner` qua jar để
+không phải spawn `apksigner.bat`. Bản 0.3.0 thêm lệnh `bundle` (tạo APK theo ABI từ một `.aab`, ký
+lại bằng `apksigner`, dry-run và xác nhận trước khi publish) và sửa prompt mật khẩu ẩn bị xoá nhãn;
+giữ các thay đổi của 0.2.0 (version name linh hoạt, sửa lỗi đọc body khi upload, `publish`/`apk inspect`).
 CI chạy typecheck, test và build trên Node 22 và 24; các bản npm được publish kèm provenance. Theo
 dõi [Releases](https://github.com/NgoMinhToan/TestFlightCLI/releases).
 
