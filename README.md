@@ -97,6 +97,20 @@ npx my-testflight-cli@latest download crm 1.4.2 --out ./builds
 `versionName` trong manifest là resource reference, `publish` bỏ query `version` để server tự
 resolve; `release` dùng `String(versionCode)`.
 
+## Gửi link mở thẳng app (Open in app)
+
+Sau khi publish, hãy gửi cho người dùng link mở app MyTestflight trước, link `Download:` chỉ là dự
+phòng:
+
+| Link | Khi nào dùng |
+|---|---|
+| `https://<server>/open/apps/<appId>` | **Mặc định.** Bấm được trong mọi khung chat/email, tự chuyển sang app |
+| `testflight://apps/<appId>` | Nơi cho phép custom scheme: nút trong app/web, QR code, `adb` |
+
+`<appId>` là app id đã publish (với `publish` mặc định là package name). Cần app MyTestflight 0.4.0+
+và server có route `/open`; chi tiết ở
+[README của server](https://github.com/NgoMinhToan/MyTestflightServer#link-mở-thẳng-app-mytestflight).
+
 ## Cấu hình (Configuration)
 
 `login` lưu base URL + key vào profile trong `~/.config/testflight/config.json` (Windows:
